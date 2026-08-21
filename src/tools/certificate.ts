@@ -3,10 +3,12 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { textResult, errorResult } from "../client.js";
 
 /**
- * `@bloxberg-org/cert-verifier-js-bloxberg` is a browser-oriented bundle: at
- * import time it probes XMLHttpRequest and window.location. Shim both before a
- * lazy dynamic import so the rest of the server never pays for (or breaks on)
- * this dependency unless a certificate tool is actually called.
+ * `@bloxberg-org/cert-verifier-js-bloxberg` is a browser-only bundle: it probes
+ * XMLHttpRequest, location, self, and window.document, and its embedded jsonld
+ * has the Node document loader stripped (only the XHR loader ships). Shim the
+ * browser globals so every environment probe consistently resolves to
+ * "browser", before a lazy dynamic import so the rest of the server never pays
+ * for (or breaks on) this dependency unless a certificate tool is called.
  */
 let verifierModule: Promise<typeof import("@bloxberg-org/cert-verifier-js-bloxberg")> | null =
   null;
@@ -18,6 +20,9 @@ async function loadVerifier() {
       const g = globalThis as Record<string, unknown>;
       g.XMLHttpRequest ??= XHR;
       g.location ??= new URL("https://localhost/");
+      g.self ??= globalThis;
+      g.window ??= globalThis;
+      g.document ??= {};
       return import("@bloxberg-org/cert-verifier-js-bloxberg");
     })();
   }

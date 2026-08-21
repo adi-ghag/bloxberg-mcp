@@ -1,6 +1,6 @@
 {
   "name": "bloxberg-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server for the bloxberg blockchain — chain state, Blockscout explorer queries, and Research Object Certificate verification for AI assistants",
   "license": "MIT",
   "author": "Aditya Ghag <aditya.ghag94@gmail.com>",

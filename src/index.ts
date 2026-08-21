@@ -10,7 +10,7 @@ import { registerCertificateTools } from "./tools/certificate.js";
 export function createServer(): McpServer {
   const server = new McpServer({
     name: "bloxberg-mcp",
-    version: "0.1.0",
+    version: "0.1.1",
   });
   registerChainTools(server);
   registerExplorerTools(server);
