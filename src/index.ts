@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { registerChainTools } from "./tools/chain.js";
@@ -24,7 +26,18 @@ async function main(): Promise<void> {
 }
 
 // Only start the transport when executed directly (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
+// npm bin stubs are symlinks and paths may contain spaces, so compare the
+// resolved real path as a proper file URL rather than raw argv[1].
+function isMainModule(): boolean {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
   main().catch((error) => {
     console.error("Fatal:", error);
     process.exit(1);

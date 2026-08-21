@@ -34,7 +34,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/adityaghag/bloxberg-mcp.git"
+    "url": "git+https://github.com/adi-ghag/bloxberg-mcp.git"
   },
   "dependencies": {
     "@bloxberg-org/cert-verifier-js-bloxberg": "^1.5.5",

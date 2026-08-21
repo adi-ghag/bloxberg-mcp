@@ -130,22 +130,28 @@ export function registerCertificateTools(server: McpServer): void {
 
         // The engine emits multiple updates per substep; keep the last one.
         const stepsByCode = new Map<string, VerificationStep>();
-        const verification = (await Promise.race([
-          cert.verify(({ code, label, status, errorMessage }: VerificationStep) => {
-            stepsByCode.set(code, {
-              code,
-              label,
-              status,
-              ...(errorMessage ? { errorMessage } : {}),
-            });
-          }),
-          new Promise((_, reject) =>
-            setTimeout(
-              () => reject(new Error("Verification timed out after 90s")),
-              90_000,
-            ),
-          ),
-        ])) as { status: string; message: unknown };
+        let timeoutId: NodeJS.Timeout | undefined;
+        let verification: { status: string; message: unknown };
+        try {
+          verification = (await Promise.race([
+            cert.verify(({ code, label, status, errorMessage }: VerificationStep) => {
+              stepsByCode.set(code, {
+                code,
+                label,
+                status,
+                ...(errorMessage ? { errorMessage } : {}),
+              });
+            }),
+            new Promise((_, reject) => {
+              timeoutId = setTimeout(
+                () => reject(new Error("Verification timed out after 90s")),
+                90_000,
+              );
+            }),
+          ])) as { status: string; message: unknown };
+        } finally {
+          clearTimeout(timeoutId);
+        }
 
         return textResult({
           verdict: verification.status,

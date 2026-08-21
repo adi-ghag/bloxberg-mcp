@@ -36,7 +36,7 @@ server with native support for bloxberg's scientific-data certification stack.
 Requires Node.js ≥ 20.
 
 ```bash
-git clone https://github.com/adityaghag/bloxberg-mcp.git
+git clone https://github.com/adi-ghag/bloxberg-mcp.git
 cd bloxberg-mcp
 npm install && npm run build
 ```

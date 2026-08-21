@@ -21,6 +21,46 @@ const addressParam = z
   .string()
   .describe("0x-prefixed 20-byte EVM address");
 
+/**
+ * Coerce a string argument to the JS value viem expects for an ABI type.
+ * Array arguments are passed as JSON (e.g. '[1, 2]' for uint256[]), with each
+ * element coerced by the base type. Tuples are not supported.
+ */
+function coerceArg(
+  raw: string,
+  type: string,
+  index: number,
+  functionName: string,
+): unknown {
+  if (type.startsWith("tuple")) {
+    throw new Error(
+      `Argument ${index} of ${functionName}: tuple arguments are not supported by read_contract`,
+    );
+  }
+  const arrayMatch = type.match(/^(.*)\[\d*\]$/);
+  if (arrayMatch) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        `Argument ${index} (${type}) of ${functionName}: pass array arguments as JSON, e.g. '["0xabc…", "0xdef…"]' or '[1, 2]'`,
+      );
+    }
+    if (!Array.isArray(parsed)) {
+      throw new Error(
+        `Argument ${index} (${type}) of ${functionName}: expected a JSON array, got ${typeof parsed}`,
+      );
+    }
+    return parsed.map((element) =>
+      coerceArg(String(element), arrayMatch[1], index, functionName),
+    );
+  }
+  if (/^u?int\d*$/.test(type)) return BigInt(raw);
+  if (type === "bool") return raw === "true";
+  return raw;
+}
+
 export function registerChainTools(server: McpServer): void {
   server.registerTool(
     "get_network_info",
@@ -73,7 +113,9 @@ export function registerChainTools(server: McpServer): void {
         block: z
           .string()
           .default("latest")
-          .describe('Block number (decimal), 0x-prefixed block hash, or "latest"'),
+          .describe(
+            'Block number (decimal or 0x-prefixed hex), 0x-prefixed 32-byte block hash, or "latest"',
+          ),
         includeTransactions: z
           .boolean()
           .default(false)
@@ -88,14 +130,15 @@ export function registerChainTools(server: McpServer): void {
           result = await client.getBlock({ includeTransactions });
         } else if (isHex(block) && block.length === 66) {
           result = await client.getBlock({ blockHash: block, includeTransactions });
-        } else if (/^\d+$/.test(block)) {
+        } else if (/^\d+$/.test(block) || /^0x[0-9a-fA-F]+$/.test(block)) {
+          // BigInt() handles both decimal and 0x-prefixed hex block numbers.
           result = await client.getBlock({
             blockNumber: BigInt(block),
             includeTransactions,
           });
         } else {
           throw new Error(
-            `Invalid block "${block}" — pass a decimal number, a 0x block hash, or "latest"`,
+            `Invalid block "${block}" — pass a block number (decimal or 0x hex), a 32-byte 0x block hash, or "latest"`,
           );
         }
         return textResult(result);
@@ -193,9 +236,7 @@ export function registerChainTools(server: McpServer): void {
               `Missing argument ${i} (${input.type}) for ${abiItem.name}`,
             );
           }
-          if (/^u?int/.test(input.type)) return BigInt(raw);
-          if (input.type === "bool") return raw === "true";
-          return raw;
+          return coerceArg(raw, input.type, i, abiItem.name);
         });
         const client = getClient(network);
         const result = await client.readContract({
