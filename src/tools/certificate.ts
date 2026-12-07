@@ -212,17 +212,30 @@ export function registerCertificateTools(server: McpServer): void {
           clearTimeout(timeoutId);
         }
 
+        // Anchor details live on the signer, not on the certificate itself.
+        const c = cert as unknown as Record<string, unknown>;
+        const signer = (Array.isArray(c.signers) ? c.signers[0] : undefined) as
+          | Record<string, unknown>
+          | undefined;
         return textResult({
           verdict: verification.status,
           message: verification.message,
           certificate: {
             id: cert.id,
-            name: (cert as unknown as Record<string, unknown>).name,
-            issuedOn: (cert as unknown as Record<string, unknown>).issuedOn,
-            chain: (cert as unknown as { chain?: { name?: string } }).chain?.name,
-            transactionId: (cert as unknown as Record<string, unknown>)
-              .transactionId,
+            name: c.name,
+            issuedOn: c.issuedOn,
+            issuer: (c.issuer as { name?: unknown } | undefined)?.name,
           },
+          anchor: signer
+            ? {
+                chain: (signer.chain as { code?: unknown; name?: unknown } | undefined)?.code,
+                chainName: (signer.chain as { name?: unknown } | undefined)?.name,
+                transactionId: signer.transactionId,
+                transactionLink: signer.transactionLink,
+                issuingAddress: signer.issuerPublicKey,
+                signingDate: signer.signingDate,
+              }
+            : null,
           steps: [...stepsByCode.values()],
         });
       } catch (error) {
