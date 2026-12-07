@@ -1,6 +1,6 @@
 {
   "name": "bloxberg-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MCP server for the bloxberg blockchain — chain state, Blockscout explorer queries, and Research Object Certificate verification for AI assistants",
   "license": "MIT",
   "author": "Aditya Ghag <aditya.ghag94@gmail.com>",
@@ -38,6 +38,7 @@
   },
   "dependencies": {
     "@bloxberg-org/cert-verifier-js-bloxberg": "^1.5.5",
+    "@bloxberg-org/lds-merkle-proof-2019": "^0.0.14",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "viem": "^2.55.10",
     "xhr2": "^0.2.1",

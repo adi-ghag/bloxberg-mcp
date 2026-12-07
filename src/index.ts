@@ -10,7 +10,7 @@ import { registerCertificateTools } from "./tools/certificate.js";
 export function createServer(): McpServer {
   const server = new McpServer({
     name: "bloxberg-mcp",
-    version: "0.1.1",
+    version: "0.1.2",
   });
   registerChainTools(server);
   registerExplorerTools(server);
@@ -19,6 +19,10 @@ export function createServer(): McpServer {
 }
 
 async function main(): Promise<void> {
+  // stdout carries the JSON-RPC stream. Route console output from dependencies
+  // (the cert verifier logs every verification step) to stderr so it can never
+  // corrupt a protocol message.
+  console.log = console.info = console.debug = console.error;
   const server = createServer();
   await server.connect(new StdioServerTransport());
   // stdio transport: the process stays alive until the client closes the pipe.

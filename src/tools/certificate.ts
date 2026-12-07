@@ -1,6 +1,60 @@
+import { createRequire } from "node:module";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { textResult, errorResult } from "../client.js";
+import { NETWORKS } from "../networks.js";
+
+const require = createRequire(import.meta.url);
+const { Decoder } = require("@bloxberg-org/lds-merkle-proof-2019") as {
+  Decoder: new (proofValue: string) => { decode(): { anchors?: unknown[] } };
+};
+
+/**
+ * L2 anchoring-transaction lookup (ported from certify_verify cert-verifier-l2,
+ * l2-rpc.mjs, audit F8 / B-64).
+ *
+ * For L2 credentials (`blink:arb:bloxberg:` anchor, chain 77888) the engine races
+ * the Blockscout REST API against a built-in RPC, https://rpc.l2.bloxberg.org/,
+ * whose TLS certificate does not cover its host name, so only the explorer ever
+ * answers. When the explorer lags, rate-limits or is down, `fetchRemoteHash`
+ * fails ("Could not retrieve tx data"). Giving the engine the working L2 RPC as a
+ * custom explorer API, first in the queue, fixes the lookup. The engine still runs
+ * every proof step after it (compareHashes, checkMerkleRoot, checkReceipt).
+ * Never decide "verified" outside the engine after a failed lookup.
+ */
+const L2_ANCHOR_PREFIX = "blink:arb:bloxberg:";
+
+export function isL2Credential(doc: unknown): boolean {
+  const raw = (doc as { proof?: unknown } | null)?.proof;
+  const proofs = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
+  for (const proof of proofs as Array<Record<string, unknown>>) {
+    if (proof?.type !== "MerkleProof2019" || typeof proof.proofValue !== "string") continue;
+    try {
+      const anchors = new Decoder(proof.proofValue).decode()?.anchors ?? [];
+      if (anchors.some((a) => typeof a === "string" && a.startsWith(L2_ANCHOR_PREFIX))) {
+        return true;
+      }
+    } catch {
+      // An undecodable proof is the engine's to reject.
+    }
+  }
+  return false;
+}
+
+/** Engine options: the working L2 RPC for L2-anchored credentials, engine defaults otherwise. */
+export function engineOptions(doc: unknown) {
+  if (!isL2Credential(doc)) return {};
+  return {
+    explorerAPIs: [
+      {
+        serviceURL: NETWORKS["l2-testnet"].rpcUrl,
+        apiType: "rpc",
+        chainType: "eth",
+        priority: 0,
+      },
+    ],
+  };
+}
 
 /**
  * `@bloxberg-org/cert-verifier-js-bloxberg` is a browser-only bundle: it probes
@@ -130,7 +184,7 @@ export function registerCertificateTools(server: McpServer): void {
         const doc = await resolveCertificateJson(certificate, url);
         const { Certificate } = await loadVerifier();
 
-        const cert = new Certificate(doc as never);
+        const cert = new Certificate(doc as never, engineOptions(doc) as never);
         await cert.init();
 
         // The engine emits multiple updates per substep; keep the last one.
