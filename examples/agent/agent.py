@@ -4,7 +4,7 @@ Claude picks the tools; code fences it in:
   * 10 read-only tools, on an explicit allowlist (default deny)
   * certificate files are read by code from ./certs only: Claude names a file, never moves bytes
   * a 30 s timeout per tool call, and a plain-English message if the MCP server dies
-  * exact fields computed by code (timestamp_utc, verification scope), so Claude copies, not converts
+  * exact fields computed by code (timestamp_utc, wei_formatted, verification scope): Claude copies, not converts
   * one JSON log line per tool call (metadata only) in logs/agent.jsonl
   * prompt caching, with the cost of every question printed
 
@@ -166,18 +166,21 @@ def enrich(name: str, text: str) -> str:
     except ValueError:
         return text
 
-    def add_iso(o):
+    def add_exact(o):
         if isinstance(o, dict):
             ts = o.get("timestamp")
             if isinstance(ts, (int, str)) and str(ts).isdigit():
                 o["timestamp_utc"] = datetime.fromtimestamp(int(ts), timezone.utc).isoformat()
+            wei = o.get("wei")                     # long digit strings get miscounted: group them
+            if isinstance(wei, (int, str)) and str(wei).isdigit():
+                o["wei_formatted"] = f"{int(wei):,} wei"
             for v in o.values():
-                add_iso(v)
+                add_exact(v)
         elif isinstance(o, list):
             for v in o:
-                add_iso(v)
+                add_exact(v)
 
-    add_iso(data)
+    add_exact(data)
     if name == "verify_certificate_file" and isinstance(data, dict) and "verdict" in data:
         data["scope"] = VERIFY_SCOPE
     return json.dumps(data, indent=2)
@@ -304,7 +307,9 @@ async def main() -> None:
     questions = [a for a in sys.argv[1:] if a != "-i"] or ([] if interactive else DEMO)
     conv = uuid.uuid4().hex[:8]          # in the log only, never in the prompt (it would break caching)
     client = AsyncAnthropic()            # reads ANTHROPIC_API_KEY from the environment
-    async with stdio_client(SERVER) as (read, write):
+    LOG_FILE.parent.mkdir(exist_ok=True)
+    server_log = open(LOG_FILE.parent / "server.log", "a")   # server chatter goes here, not on screen
+    async with stdio_client(SERVER, errlog=server_log) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             tools = build_tools((await session.list_tools()).tools)
@@ -319,6 +324,7 @@ async def main() -> None:
                 if q:
                     q_no += 1
                     total += await ask(client, session, tools, messages, q, {"conv": conv, "q": q_no, "round": 0})
+    server_log.close()
     print(f"\nTotal ${total:.5f} · log: jq -c 'select(.conv==\"{conv}\")' {LOG_FILE.relative_to(HERE)}")
 
 

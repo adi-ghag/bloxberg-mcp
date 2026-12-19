@@ -37,11 +37,11 @@ Every question is a short loop. Claude reads the conversation and the tool list,
 |---|---|
 | which tool, which network | only 10 tools exist, all read-only (`ALLOWED`, default deny) |
 | when it has enough to answer | at most 6 rounds; 30 s per tool call |
-| how to phrase the answer | dates (`timestamp_utc`), what a verification proves (`scope`), the log |
+| how to phrase the answer | dates (`timestamp_utc`), amounts (`wei_formatted`), what a verification proves (`scope`), the log |
 
 The trade-off is deliberate: **less autonomy in exchange for trust.** On a blockchain, a wrong action is permanent.
 
-**2. If code can do it exactly, the model doesn't do it.** Early versions let Claude convert Unix timestamps and remember a "say what it does not prove" rule in the system prompt. It got dates wrong (a December 2026 block reported as "February 14, 2027") and skipped the rule every time. Both fixes are code: the tool result now carries `timestamp_utc` and a `scope` block, so Claude copies instead of computing. Certificate files work the same way: Claude names a file, and code passes the exact bytes to the verifier, because a model retyping a 64-character hash breaks it.
+**2. If code can do it exactly, the model doesn't do it.** Early versions let Claude convert Unix timestamps and remember a "say what it does not prove" rule in the system prompt. It got dates wrong (a December 2026 block reported as "February 14, 2027") and skipped the rule every time. Both fixes are code: the tool result now carries `timestamp_utc`, `wei_formatted` and a `scope` block, so Claude copies instead of computing. Certificate files work the same way: Claude names a file, and code passes the exact bytes to the verifier, because a model retyping a 64-character hash breaks it.
 
 **3. Tool descriptions are prompts, so they are measured.** Tool choice was measured on the first model turn against a question set. A vague question like *"Check cert.json for me"* went to the wrong tool every time (0/5), and with no network named, Claude silently fell back to L1 20 times out of 25, where an L2 hash just looks "not found". Rewriting two descriptions and one parameter description fixed tool choice on the hard set (25/30 → 30/30) and raised network choice from 5/25 to 18/25.
 
@@ -87,7 +87,7 @@ The first full run scored 13/15. Cases 4 and 15 failed every trial, which led to
 ## Known limitations
 
 - **Case 4 is flaky** (5 of its last 6 trials passed). Claude usually, but not always, repeats the "does not prove" scope it is given. The only guaranteed fix is code appending it to every verification answer, and I kept it as an honest number instead.
-- **Long numbers.** Claude still sometimes retypes long numbers wrongly, e.g. a balance of 0.000000525 BERG described as "525,000,000 wei" (it is 525,000,000,000). The same rule would fix it: have code supply the wei value.
+- **Unit conversions Claude does itself.** Claude once wrote a balance of 0.000000525 BERG as "525,000,000 wei" (it is 525,000,000,000). Code now adds a comma-grouped `wei_formatted`, and in 3 out of 3 re-runs it copied the value correctly. But it still sometimes adds conversions nobody asked for, and those can be wrong (once "525,000 Gwei" instead of 525). The rule holds: whatever the model computes itself, check it.
 - **Network fallback.** With no network named, Claude still sometimes queries only L1 (18/25 correct after the description fix). A code fallback (retry on the other network on "not found") would close it.
 - **Live data.** Cases 1–3, 10 and 15 run against the live testnet, so a changed balance or an outage shows up as a failure.
 - **Model.** Built and measured on Claude Haiku 4.5. At its 4,096-token minimum, the first one or two calls of a conversation are too short to cache.
