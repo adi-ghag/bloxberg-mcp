@@ -86,9 +86,9 @@ npx tsx scripts/smoke.mts   # manual end-to-end smoke test
 ## Limitations (v1)
 
 - Read-only by design: no transaction signing or sending — the server never touches keys.
-- `verify_certificate` supports credentials anchored on bloxberg L1 (what the published
-  verifier engine knows). Verification of L2-testnet-anchored credentials is
-  experimental and may fail chain lookup.
+- `verify_certificate` verifies credentials anchored on bloxberg L1 and, since v0.1.2,
+  on the L2 testnet. For L2 credentials the server gives the verifier engine the L2 RPC
+  for the transaction lookup, because the engine's built-in L2 endpoint does not answer.
 - Explorer tools use the Blockscout **v1** API (the v2 REST API is disabled on
   bloxberg's Blockscout instances).
 
