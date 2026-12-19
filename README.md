@@ -2,7 +2,7 @@
 
 An [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server for the
 [bloxberg](https://bloxberg.org) blockchain — the permissioned Ethereum-based network
-operated by 50+ research institutions worldwide.
+for science that more than 50 research institutions worldwide have joined since 2019.
 
 Connect any MCP-capable AI assistant (Claude Code, Claude Desktop, Cursor, …) to
 bloxberg: query chain state, explore transactions and contracts, and **verify Research
